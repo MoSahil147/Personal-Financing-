@@ -83,7 +83,7 @@ async function realMoney(accountId) {
 // have them, so pockets always add up to their box. A move into or out of a
 // box with pockets uses the named pocket, or the box's default pocket (the
 // row is filled in with the pocket it used, so it can be reversed exactly).
-async function adjustBalances(moves) {
+async function adjustBalances(moves, { removedPocketsToDefault = false } = {}) {
   const accountIds = [...new Set(moves.flatMap((m) => [m.from_account, m.to_account].filter(Boolean)))];
   if (!accountIds.length) return;
   const [{ data, error }, subsByBox] = await Promise.all([
@@ -104,7 +104,9 @@ async function adjustBalances(moves) {
       if (subKey) throw new Error(`That box has no pocket ${subKey}`);
       return null;
     }
-    const key = subKey || math.defaultSub(subs);
+    let key = subKey || math.defaultSub(subs);
+    // Undoing an old move whose pocket has since been removed uses the default pocket.
+    if (removedPocketsToDefault && !subs.some((x) => x.sub_key === key)) key = math.defaultSub(subs);
     const sub = subs.find((x) => x.sub_key === key);
     if (!sub) throw new Error(`Unknown pocket: ${key}`);
     touchedSubs.add(sub);
@@ -249,7 +251,7 @@ async function reverseMoves(moves) {
     to_bucket: m.from_bucket,
     to_sub: m.from_sub || null,
     amount: Number(m.amount),
-  })));
+  })), { removedPocketsToDefault: true });
 }
 
 async function hasAnyMoves(accountId) {
