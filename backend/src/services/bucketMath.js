@@ -298,10 +298,15 @@ function computeClose(boxes) {
   if (bal.emergency > cap('emergency')) move('emergency', 'investing', bal.emergency - cap('emergency'));
 
   // 5. Investing's pockets: leftovers of the fresh-start pockets go to their
-  //    leftover pocket (nothing leaves the box - it's the end of the chain).
+  //    leftover pocket, and anything over a pocket's limit goes to the default
+  //    pocket (nothing leaves the box - it's the end of the chain).
   if (subsOf('investing')) {
     const sub = computeSubClose(subsOf('investing'));
     for (const m of sub.internal) moves.push({ from: 'investing', to: 'investing', fromSub: m.fromSub, toSub: m.toSub, amount: m.amount });
+    const home = defaultSub(subsOf('investing'));
+    for (const o of sub.overflow) {
+      if (o.fromSub !== home) moves.push({ from: 'investing', to: 'investing', fromSub: o.fromSub, toSub: home, amount: o.amount });
+    }
   }
 
   return { balances: bal, moves };
