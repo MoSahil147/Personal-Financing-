@@ -23,9 +23,10 @@ router.post('/', async (req, res) => {
     const cards = await purses.listPurses().catch(() => []);
 
     // Pockets are optional too (before the sub-boxes migration there are none).
-    const { data: pocketRows } = await supabase.from('account_sub_buckets').select('parent_key, sub_key, name').order('sort');
+    const { data: pocketRows } = await supabase.from('account_sub_buckets').select('parent_key, sub_key, name, share, balance, is_default').order('sort');
     const seen = new Set();
     const pockets = (pocketRows || []).filter((x) => {
+      if (!(Number(x.share) > 0 || Number(x.balance) !== 0 || x.is_default)) return false; // retired pocket
       const k = `${x.parent_key}/${x.sub_key}`;
       if (seen.has(k)) return false;
       seen.add(k);

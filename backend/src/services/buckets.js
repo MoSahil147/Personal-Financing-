@@ -39,6 +39,14 @@ async function loadSubs(accountIdList) {
   return grouped;
 }
 
+// A pocket that is retired - nothing a month, empty, not the default and not
+// where another pocket's leftover goes - is kept in the database (nothing is
+// deleted) but left out of the box, its pickers and its splits.
+function activeSubs(subs) {
+  return subs.filter((x) => x.share > 0 || x.balance !== 0 || x.is_default
+    || subs.some((o) => o.leftover_to === x.sub_key));
+}
+
 async function loadBuckets(accountId) {
   accountId = await resolveAccountId(accountId);
   const [{ data, error }, subs] = await Promise.all([
@@ -47,7 +55,7 @@ async function loadBuckets(accountId) {
   ]);
   if (error) throw new Error(error.message);
   return data.map((b) => ({
-    subs: subs[accountBucketId(accountId, b.bucket_key)] || [],
+    subs: activeSubs(subs[accountBucketId(accountId, b.bucket_key)] || []),
     ...b,
     key: b.bucket_key,
     balance: Number(b.balance),

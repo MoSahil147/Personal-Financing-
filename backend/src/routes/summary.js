@@ -240,7 +240,8 @@ router.get('/export', async (req, res) => {
     settings: settings.data,
     purses: purses.error ? [] : purses.data,
     purseMoves: purseMoves.error ? [] : purseMoves.data,
-    pockets: pockets.error ? [] : pockets.data,
+    // Retired pockets (nothing a month, empty, not the default) are left out.
+    pockets: pockets.error ? [] : pockets.data.filter((x) => Number(x.share) > 0 || Number(x.balance) !== 0 || x.is_default),
   });
 });
 
