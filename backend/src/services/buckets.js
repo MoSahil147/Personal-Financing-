@@ -161,14 +161,15 @@ async function adjustBalances(moves, { removedPocketsToDefault = false } = {}) {
 }
 
 // Money split into boxes (salary, income, first setup) is split again into
-// each box's pockets by their monthly amounts; other money uses one pocket.
+// each box's pockets using that box's configured allocation mode.
 const POCKET_SPLIT_REASONS = ['salary', 'income', 'setup'];
 function expandIntoPockets(moves, boxes, reason) {
   if (!POCKET_SPLIT_REASONS.includes(reason)) return moves;
   return moves.flatMap((m) => {
     const subs = m.to && !m.from && !m.toSub ? boxes[m.to]?.subs : null;
     if (!subs?.length) return [m];
-    return Object.entries(math.splitIntoSubs(m.amount, subs)).map(([toSub, amount]) => ({ ...m, toSub, amount }));
+    return Object.entries(math.splitIntoSubs(m.amount, subs, boxes[m.to].sub_split_mode))
+      .map(([toSub, amount]) => ({ ...m, toSub, amount }));
   });
 }
 
@@ -214,7 +215,9 @@ function planIncome(amount, category, newMonth, boxes) {
   // How each box's share is split into its pockets, for the preview.
   const subShares = {};
   for (const [key, v] of Object.entries(shares)) {
-    if (after[key]?.subs?.length) subShares[key] = math.splitIntoSubs(v, after[key].subs);
+    if (after[key]?.subs?.length) {
+      subShares[key] = math.splitIntoSubs(v, after[key].subs, after[key].sub_split_mode);
+    }
   }
   return { closeMoves, shares, subShares };
 }

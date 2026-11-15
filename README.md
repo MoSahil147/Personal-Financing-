@@ -19,12 +19,15 @@ dashboard shows monthly + yearly charts, budget alerts, and reminders.
 1. Create a project at supabase.com.
 2. Open the SQL editor and run `backend/schema.sql`.
    Then run `backend/migrations/2026-09-24-budget-boxes.sql` (budget boxes).
-   Then run the remaining migration files in date order, ending with
-   `backend/migrations/2026-11-13-bank-accounts.sql`. It creates
-   two account-specific box sets, copies the existing box
-   balances/settings/history to the primary account, and starts the secondary
-   account at zero. Account display names live in Supabase, not in this repo.
-   It is additive: it does not drop or replace your existing tables.
+   Then run the remaining migration files in date order through
+   `backend/migrations/2026-11-16-pocket-allocation-modes.sql`.
+   `2026-11-13-bank-accounts.sql` creates two account-specific box sets, copies
+   the existing box balances/settings/history to the primary account, and
+   starts the secondary account at zero. `2026-11-14-sub-boxes.sql` adds
+   pockets. `2026-11-16-pocket-allocation-modes.sql` adds an optional
+   fixed-target pocket split mode. The new migration is additive and contains
+   no personal allocation values. Account display names live in Supabase, not
+   in this repo.
    Run it before deploying the matching backend/frontend changes.
 3. Grab your Project URL and `service_role` key (Settings → API).
 4. Seed your real starting bank balance (never commit this number to git —

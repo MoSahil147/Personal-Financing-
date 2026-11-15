@@ -706,8 +706,11 @@ function pocketList(box, accountId) {
   const spent = state.boxSpentByAccount[accountId] || {};
   return `<div class="pockets">${box.subs.map((x) => {
     const notes = [];
-    if (Number(x.share) > 0) notes.push(`${fmt(x.share)} a month`);
+    if (Number(x.share) > 0) {
+      notes.push(box.sub_split_mode === 'fixed' ? `${fmt(x.share)} monthly target` : `${fmt(x.share)} split weight`);
+    }
     if (x.carries === false) notes.push('starts fresh');
+    if (x.takes_rest && box.sub_split_mode === 'fixed') notes.push('takes remainder');
     if (x.cap != null) notes.push(`limit ${fmt(x.cap)}`);
     const used = spent[`${box.key}/${x.sub_key}`];
     if (used) notes.push(`spent ${fmt(used)}`);

@@ -78,20 +78,60 @@ const OVERFLOW_TO = { roaming: 'emergency', home_trips: 'emergency', emergency: 
 const LIMIT_AT_MONTH_END_ONLY = ['guilt_free'];
 
 // ----- Sub-boxes (pockets inside a box) -----
-// A box's `subs` list partitions its balance. Each pocket has a monthly `share`
-// (incoming money is split in proportion), an optional `cap`, `carries`
-// (false = starts fresh, its leftover goes to `leftover_to`), `is_default`
-// (used when no pocket is picked) and `takes_rest` (gets rounding pennies).
+// A box's `subs` list partitions its balance. Each pocket has a `share`
+// (weight in proportional mode, monthly target in fixed mode), an optional
+// `cap`, `carries` (false = starts fresh), `leftover_to`, `is_default` and
+// `takes_rest` (rounding remainder in proportional mode, residual in fixed).
 
 function defaultSub(subs) {
   return (subs.find((s) => s.is_default) || subs[0])?.sub_key || null;
 }
 
-// Splits money coming into a box across its pockets by their monthly shares.
-// Rounding pennies go to the takes_rest pocket so the parts add up exactly.
-function splitIntoSubs(amount, subs) {
+// Splits incoming money by monthly shares. Fixed mode treats shares as
+// monthly targets and sends anything above those targets to one remainder pocket.
+function splitIntoSubs(amount, subs, mode = 'proportional') {
   const amt = round3(amount);
   if (!subs?.length || amt === 0) return {};
+  if (mode === 'fixed') {
+    const remainderPockets = subs.filter((x) => x.takes_rest);
+    if (remainderPockets.length !== 1) {
+      throw new Error('Fixed pocket allocation requires exactly one remainder pocket');
+    }
+    const remainderPocket = remainderPockets[0];
+    const remainderShare = Number(remainderPocket.share ?? 0);
+    if (!Number.isFinite(remainderShare) || remainderShare !== 0) {
+      throw new Error('The remainder pocket must have a zero monthly share');
+    }
+
+    const targets = subs.filter((x) => x !== remainderPocket && Number(x.share) > 0);
+    const targetUnits = targets.map((x) => Math.round(round3(x.share) * 1000));
+    const targetTotal = targetUnits.reduce((s, x) => s + x, 0);
+    const amountUnits = Math.round(amt * 1000);
+    const result = {};
+
+    if (targetTotal > amountUnits && targetTotal > 0) {
+      const allocations = targets.map((x, i) => {
+        const exact = (amountUnits * targetUnits[i]) / targetTotal;
+        const units = Math.floor(exact);
+        return { sub_key: x.sub_key, units, fraction: exact - units, order: i };
+      });
+      let pennies = amountUnits - allocations.reduce((s, x) => s + x.units, 0);
+      allocations.sort((a, b) => b.fraction - a.fraction || a.order - b.order);
+      for (let i = 0; i < pennies; i++) allocations[i].units += 1;
+      for (const x of allocations) {
+        if (x.units > 0) result[x.sub_key] = x.units / 1000;
+      }
+    } else {
+      for (let i = 0; i < targets.length; i++) {
+        if (targetUnits[i] > 0) result[targets[i].sub_key] = targetUnits[i] / 1000;
+      }
+    }
+
+    const rest = round3(amt - total(result));
+    if (rest !== 0) result[remainderPocket.sub_key] = rest;
+    return result;
+  }
+
   const weight = subs.reduce((s, x) => s + Math.max(0, Number(x.share) || 0), 0);
   const result = {};
   if (weight > 0) {
