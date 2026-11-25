@@ -31,4 +31,19 @@ function reportRange({ year, month, cycle, today, salaryDates = [] }) {
   return { from: monthStart, to: inProgress ? today : lastDay, inProgress };
 }
 
-module.exports = { reportRange, addDays };
+// Whether an income entry is the full monthly salary that opens a new
+// financial month. The minimum amount and the day window live in Supabase
+// (settings.full_salary_min, salary_day_from, salary_day_to). With no minimum
+// configured, any Salary entry counts, which is the previous behaviour.
+function startsSalaryMonth({ category, amount, entry_date }, settings = {}) {
+  if (category !== 'Salary') return false;
+  const min = Number(settings.full_salary_min);
+  if (!(min > 0)) return true;
+  if (!(Number(amount) >= min)) return false;
+  const day = Number(String(entry_date || '').slice(8, 10));
+  const from = Number(settings.salary_day_from) || 1;
+  const to = Number(settings.salary_day_to) || 31;
+  return day >= from && day <= to;
+}
+
+module.exports = { reportRange, addDays, startsSalaryMonth };

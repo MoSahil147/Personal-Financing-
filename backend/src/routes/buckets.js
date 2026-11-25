@@ -1,5 +1,7 @@
 const express = require('express');
 const buckets = require('../services/buckets');
+const { getSettings } = require('../services/balances');
+const { startsSalaryMonth } = require('../services/period');
 const { exclusive } = require('../middleware/moneyLock');
 
 const router = express.Router();
@@ -38,9 +40,13 @@ router.get('/split-preview', async (req, res) => {
   const amount = Number(req.query.amount);
   if (!amount || amount <= 0) return res.status(400).json({ error: 'amount must be a positive number' });
   try {
+    const category = req.query.category || null;
+    const settings = await getSettings();
+    const newMonth = req.query.new_month === '1'
+      && startsSalaryMonth({ category, amount, entry_date: req.query.date }, settings);
     res.json(await buckets.splitPreview(amount, {
-      category: req.query.category || null,
-      newMonth: req.query.new_month === '1',
+      category,
+      newMonth,
       accountId: req.query.account,
     }));
   } catch (err) {

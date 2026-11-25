@@ -384,6 +384,12 @@ document.getElementById('reminder-form').addEventListener('submit', async (e) =>
 
 async function refreshBalances() {
   const settings = await api('/api/settings');
+  // The full-salary rule comes from Supabase; no amount is kept in this file.
+  state.salaryRule = {
+    full_salary_min: settings.full_salary_min,
+    salary_day_from: settings.salary_day_from,
+    salary_day_to: settings.salary_day_to,
+  };
   state.bankAccounts = (settings.bank_accounts || []).slice().sort((a, b) => a.sort - b.sort);
   const balances = Object.fromEntries(state.bankAccounts.map((a) => [a.id, Number(a.balance)]));
   state.bankBalances = balances;
@@ -1504,10 +1510,25 @@ function updateBucketOptions(selected) {
   resetNewMonth();
 }
 
-// A salary starts a new month, so the tick is on by default for Salary; it can
-// be unticked if a salary ever arrives in two parts.
+// Mirrors startsSalaryMonth in backend/src/services/period.js. Only the full
+// salary, on its usual days, opens a new financial month.
+function startsSalaryMonth({ category, amount, entry_date }) {
+  if (category !== 'Salary') return false;
+  const rule = state.salaryRule || {};
+  const min = Number(rule.full_salary_min);
+  if (!(min > 0)) return true;
+  if (!(Number(amount) >= min)) return false;
+  const day = Number(String(entry_date || '').slice(8, 10));
+  return day >= (Number(rule.salary_day_from) || 1) && day <= (Number(rule.salary_day_to) || 31);
+}
+
+// The tick is on by default only for the full salary; it can still be unticked.
 function resetNewMonth() {
-  document.getElementById('confirm-new-month').checked = categorySelect.value === 'Salary';
+  document.getElementById('confirm-new-month').checked = startsSalaryMonth({
+    category: categorySelect.value,
+    amount: document.getElementById('confirm-amount').value,
+    entry_date: document.getElementById('confirm-date').value,
+  });
   updateBucketHint();
 }
 
@@ -1536,7 +1557,12 @@ async function updateBucketHint() {
       return;
     }
     const newMonth = document.getElementById('confirm-new-month').checked;
-    const params = new URLSearchParams({ amount, category: categorySelect.value, new_month: newMonth ? '1' : '0' });
+    const params = new URLSearchParams({
+      amount,
+      category: categorySelect.value,
+      new_month: newMonth ? '1' : '0',
+      date: document.getElementById('confirm-date').value,
+    });
     try {
       params.set('account', state.activeAccount);
       const { closeMoves, shares, subShares = {} } = await api(`/api/buckets/split-preview?${params}`);
@@ -1584,7 +1610,8 @@ async function updateBucketHint() {
 
 document.getElementById('confirm-bucket').addEventListener('change', updateBucketHint);
 document.getElementById('confirm-new-month').addEventListener('change', updateBucketHint);
-document.getElementById('confirm-amount').addEventListener('change', updateBucketHint);
+document.getElementById('confirm-amount').addEventListener('change', resetNewMonth);
+document.getElementById('confirm-date').addEventListener('change', resetNewMonth);
 
 const categorySelect = document.getElementById('confirm-category');
 categorySelect.innerHTML = CATEGORIES.map((c) => `<option value="${c}">${c}</option>`).join('');

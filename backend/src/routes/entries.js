@@ -4,6 +4,7 @@ const { applyEntryBalanceEffect, getSettings } = require('../services/balances')
 const buckets = require('../services/buckets');
 const purses = require('../services/purses');
 const { PICKABLE_KEYS, round3, money } = require('../services/bucketMath');
+const { startsSalaryMonth } = require('../services/period');
 
 const router = express.Router();
 
@@ -18,9 +19,9 @@ router.post('/', async (req, res) => {
   const bucket = isCardPayment ? null : req.body?.bucket || null;
   // A pocket inside the box (e.g. one investment); none = the box's default pocket.
   const subBucket = bucket && bucket !== 'split' ? req.body?.sub_bucket || null : null;
-  // A salary starts a new month: run the month-end close before the money goes
-  // into the boxes (split across all of them or into one).
-  const newMonth = type === 'income' && bucket !== null && req.body?.new_month === true;
+  // Only the full salary starts a new month: run the month-end close before the
+  // money goes into the boxes (split across all of them or into one).
+  const newMonthRequested = type === 'income' && bucket !== null && req.body?.new_month === true;
   // Topping up a prepaid card (e.g. a bus card) is spending that also adds to the card.
   const purseId = type === 'expense' && !isCardPayment ? req.body?.purse_id || null : null;
 
@@ -36,6 +37,7 @@ router.post('/', async (req, res) => {
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
+  const newMonth = newMonthRequested && startsSalaryMonth({ category, amount, entry_date }, settings);
   const accounts = settings.bank_accounts || [];
   const primaryAccount = accounts.find((account) => account.sort === 1)?.id;
   const salaryAccount = accounts.find((account) => account.sort === 2)?.id || primaryAccount;

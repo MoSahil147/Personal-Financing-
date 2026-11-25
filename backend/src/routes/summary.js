@@ -1,7 +1,8 @@
 const express = require('express');
 const supabase = require('../services/supabase');
 const { todayISO } = require('../services/date');
-const { reportRange, addDays } = require('../services/period');
+const { reportRange, addDays, startsSalaryMonth } = require('../services/period');
+const { getSettings } = require('../services/balances');
 const { money } = require('../services/bucketMath');
 
 const router = express.Router();
@@ -206,9 +207,12 @@ router.get('/export', async (req, res) => {
 
   let salaryDates = [];
   if (cycle === 'salary') {
-    const { data, error } = await supabase.from('entries').select('entry_date').eq('type', 'income').eq('category', 'Salary');
+    const { data, error } = await supabase.from('entries').select('entry_date, amount, category').eq('type', 'income').eq('category', 'Salary');
     if (error) return res.status(500).json({ error: error.message });
-    salaryDates = data.map((e) => e.entry_date);
+    // Only full salaries open a salary month; partial ones stay inside it.
+    let settings = {};
+    try { settings = await getSettings(); } catch (err) { return res.status(500).json({ error: err.message }); }
+    salaryDates = data.filter((e) => startsSalaryMonth(e, settings)).map((e) => e.entry_date);
   }
   const range = reportRange({ year, month, cycle, today: todayISO(), salaryDates });
   if (range.error) return res.status(400).json({ error: range.error });

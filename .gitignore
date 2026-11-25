@@ -38,3 +38,6 @@ supabase/.temp/
 # Phone screenshots dropped in the project folder
 /*.png
 /*.PNG
+
+# Private Supabase update scripts with personal amounts
+backend/private/
